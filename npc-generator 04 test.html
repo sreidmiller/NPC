@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0e08'/%3E%3Cpolygon points='16,2 28,9 28,23 16,30 4,23 4,9' fill='%231a7a08' stroke='%2339ff14' stroke-width='1.5'/%3E%3Cpolygon points='16,2 28,9 16,16' fill='%230f3808'/%3E%3Cpolygon points='28,9 28,23 16,16' fill='%231a7a08'/%3E%3Cpolygon points='16,30 4,23 16,16' fill='%232bc010'/%3E%3Cpolygon points='4,9 4,23 16,16' fill='%230f3808'/%3E%3Cpolygon points='16,2 4,9 16,16' fill='%231a7a08'/%3E%3Cpolygon points='28,23 16,30 16,16' fill='%230f3808'/%3E%3Ctext x='16' y='20' font-family='monospace' font-size='8' font-weight='bold' fill='%2339ff14' text-anchor='middle'%3E20%3C/text%3E%3C/svg%3E">
+<title>NPC Conjurer</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body, #root { height: 100%; }
+body { -webkit-font-smoothing: none; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+const THEMES = {
+  default: { label:"WORLD",   bg:"#0a0e08", bgHdr:"#0d120b", primary:"#39ff14", dimPri:"#1a7a08", darkPri:"#0f3808", accent:"#ffb000", dimAcc:"#7a5200", neg:"#ff6b6b", btnBg:"#39ff14", btnFg:"#0a0e08" },
+  dungeon: { label:"DUNGEON", bg:"#080808", bgHdr:"#0d0d0d", primary:"#cccccc", dimPri:"#555555", darkPri:"#222222", accent:"#888888", dimAcc:"#444444", neg:"#ff6b6b", btnBg:"#cccccc", btnFg:"#080808" },
+  snow:    { label:"SNOW",    bg:"#070d14", bgHdr:"#0a1320", primary:"#9dd8f5", dimPri:"#2a5c7a", darkPri:"#0e2a3d", accent:"#d0eeff", dimAcc:"#1a4a6a", neg:"#ff9999", btnBg:"#9dd8f5", btnFg:"#070d14" },
+  tavern:  { label:"TAVERN",  bg:"#100a04", bgHdr:"#180f06", primary:"#d4843a", dimPri:"#6b3e12", darkPri:"#2e1a05", accent:"#e8b86d", dimAcc:"#7a4e1a", neg:"#cc5533", btnBg:"#d4843a", btnFg:"#100a04" },
+  road:    { label:"ROAD",    bg:"#0e0c09", bgHdr:"#151208", primary:"#c8b89a", dimPri:"#6b5a3e", darkPri:"#2e2518", accent:"#e0cfa8", dimAcc:"#7a6040", neg:"#cc7755", btnBg:"#c8b89a", btnFg:"#0e0c09" },
+};
+const THEME_KEYS = ["default","dungeon","snow","tavern","road"];
+
+const ENV_CONTENT = {
+  default: {
+    secondary:["flour-dusted hands","ink-stained cuffs","boots on the wrong feet","a faint smell of cinnamon","a bird perched on their shoulder","mud up to the knees","a melody hummed under their breath","a limp that switches legs when they forget","a pocket that jingles with every step","a dog following close behind","a trail of glitter left in their wake","a habit of touching every doorframe they pass","a satchel that seems far too heavy","mismatched gloves","a torn hem hastily re-sewn","sleeves rolled to show old military tattoos","an open book they're still reading while walking","a wet umbrella on a cloudless day","seeds stuck to their clothes from a recent tumble","an expression that changes faster than the weather"],
+    extra:["They are carrying something wrapped tightly in cloth and won't say what.","They keep checking over their shoulder.","They smell faintly of smoke — the expensive kind.","Their clothes are a size too big, like they belong to someone else.","They are barefoot despite the weather.","There is dried blood under their fingernails.","They are whispering to themselves and stop when noticed.","They are conspicuously not looking at the party.","A small animal is hiding somewhere in their coat.","Their hands are too still. Practiced stillness.","They are eating something and offer none of it.","They have a fresh bruise they're pretending isn't there.","Their eyes are red. They haven't slept.","They are counting something quietly under their breath.","They keep touching the same spot on their belt, where something used to hang.","They are smiling too much for where they are.","There is mud on them that doesn't match any nearby road.","They are reading a letter. They put it away when approached.","They carry themselves like someone who used to be important.","They are walking with deliberate purpose — and no clear destination.","Someone nearby recognizes them. They pretend not to notice.","They have been asking the same question of everyone they pass.","They are dressed for a different kind of weather entirely.","Their hands shake slightly when they think no one is watching."],
+    wants:["Safe passage out of the city, no questions.","Someone to deliver a letter, unopened.","Protection from a person following them.","Help finding someone who vanished last week.","A buyer for something they shouldn't have.","Muscle to accompany them one night only.","Information on the local guard's schedule.","Someone to vouch for them at the gate.","A healer, discreetly, for a wound they hide.","The party to pretend they don't exist.","An alibi for three nights ago.","Help retrieving something from a dangerous place."],
+    secrets:["Owes a thieves guild more than they can repay.","Witnessed something they were never meant to see.","Their real name is wanted on three warrants.","Has been dead once before. Recently.","Working for someone they deeply fear.","Stole something holy. Still has it.","Desperately looking for a way out of town.","Their accent is completely fake.","Has a child no one knows about.","Can't remember the last two weeks.","Is being blackmailed and running out of time.","Killed someone last month and feels nothing."],
+  },
+  dungeon: {
+    secondary:["torch soot on their hands","a crude map scratched into their armor","one eye that reflects light strangely","a length of frayed rope around their waist","a dagger with no sheath","a rattling bag of bones","dried fungus in their hair","a compass that spins uselessly","a cracked lantern with no oil","a wound wrapped in dirty cloth","a slavering creature on a chain","a stolen holy symbol","armor clearly taken from someone else","a handful of teeth — theirs","a brand scar on the back of their neck"],
+    extra:["They flinch at every sound from above.","They keep one hand near their weapon at all times.","Their pupils don't adjust to light properly.","They count the stones in every wall they pass.","They have not seen daylight in some time.","Something is following them. They know it.","They whisper a name over and over — not their own.","Their shadow doesn't always match their movements.","They haven't slept since they came down here.","They know which way is north down here. They won't explain how.","They stop at every doorway and listen before entering.","Their torch keeps going out. They no longer seem bothered by it.","They are leaving small marks on the walls as they move.","They smell of something that doesn't belong underground.","They are counting steps. They lose count and start again.","They found something on the last level. They haven't decided what to do with it.","The darkness doesn't seem to bother them the way it should.","They are injured. They haven't mentioned it."],
+    wants:["An escort to the surface. Now.","Someone to hold the torch while they open something.","Help dealing with what's in the next chamber.","A weapon that can hurt what follows them.","Someone to witness what they found down here.","To trade information about what lies deeper.","A way to seal the passage they came through.","Medical help. Urgently.","The party to not ask where they got this."],
+    secrets:["They unlocked something down here they shouldn't have.","They came looking for someone and found only their belongings.","They have been in this dungeon before. Long ago.","They are not the only survivor of their party.","Something has been speaking to them in the dark.","They came down here voluntarily. As punishment.","They were sent here by someone above who wants them dead.","They can't find the way they came in anymore."],
+  },
+  snow: {
+    secondary:["frost-rimed eyelashes","a fur cloak caked with ice","cracked lips and wind-burned cheeks","gloves with the fingers cut off","snowmelt dripping from their boots","a scarf wrapped three times around their face","a broken snowshoe dragging behind them","a sled with something covered on it","chattering teeth they're trying to suppress","pale blue fingertips","a lantern held close to their chest for warmth","frozen breath that takes too long to clear"],
+    extra:["They are moving too fast for the conditions.","They are heading away from shelter, not toward it.","Something has been tracking them — they've seen it.","They are not dressed warmly enough and don't seem to care.","They keep looking back the way they came.","They are counting their remaining provisions under their breath.","One of their feet is not leaving a normal print.","They are looking for something buried under the snow.","Their breath mists at the wrong intervals — too slow.","They have given up trying to keep their hands warm.","They are moving in a direction that leads nowhere.","They have frostbite they are treating as someone else's problem.","They keep stopping to listen to the wind.","The cold seems to suit them more than it should.","They left someone behind. They are not ready to talk about it.","They have memorized the number of steps between landmarks.","Their supplies are not enough for where they are going."],
+    wants:["Shelter. Any shelter. Tonight.","Someone to help them dig out what's buried back there.","Warmth, food, and no questions.","A guide who knows the pass to the north.","Help finding the others in their party.","An escort across the glacier before the storm returns.","Someone to carry word back to the village.","Medicine for frostbite they won't show you."],
+    secrets:["They let the others go ahead and watched the avalanche take them.","The thing following them is something they freed.","They know where the ice bridge is weakest. They won't say why.","They have been walking in circles. They know.","The cold doesn't bother them anymore. It should.","They were left behind on purpose. They haven't realized it yet."],
+  },
+  tavern: {
+    secondary:["a tankard still in their hand","ale on their breath from this morning","a gambling debt written on their sleeve","a stain they're pretending isn't blood","a barmaid's favor tucked in their belt","a deck of marked cards","coin purse conspicuously empty","a half-eaten meal they brought from somewhere else","a wanted notice folded in their breast pocket","a black eye acquired recently","a spilled drink they haven't acknowledged","rings on every finger, each from a different hand"],
+    extra:["They have been here since it opened.","They are watching the door more than their drink.","They lost something tonight. They haven't decided if they care.","They are waiting for someone who isn't coming.","They have told this story before. Many times. It gets longer.","They are drunker than they're pretending to be. Or less.","They keep buying drinks for people they don't know.","They slipped something into their own drink.","Every few minutes they check the same pocket.","They have been in three arguments tonight and started none of them.","They know the name of every person in this room.","They are sitting in a seat that belongs to someone else. They know this.","They are nursing the same drink they've had for an hour.","Someone at the bar owes them money. They are deciding whether to collect.","They are writing something on a scrap of paper and crossing it out.","They keep glancing at the back door.","They left a full plate of food untouched without explanation.","They are celebrating something. They won't say what."],
+    wants:["Someone to settle a bet on their behalf.","A drinking partner with no interest in conversation.","Help recovering something lost at cards tonight.","Someone to act as a character witness. Immediately.","A distraction — any distraction — for the man across the room.","Passage out of town before dawn.","Someone to front them a loan. Just until morning.","A warm body to sit with them so they look less alone."],
+    secrets:["They own this place. They're not saying.","They cheated the wrong person at cards and know it.","They're waiting for their contact who they haven't seen in two years.","The person they're looking for is already dead.","They poisoned something. They're watching to see who drinks it.","They haven't been sober in six months. Tonight they're trying."],
+  },
+  road: {
+    secondary:["boots worn through at the heel","dust caked into every crease of their face","a walking staff with notches for the days","a pack that's been repacked too many times","sore feet they're trying not to show","a road map so old the ink is fading","a foreign coin worn smooth around their neck","eyes scanning the horizon on every step","a horse that should have been rested a day ago","a cart with a broken wheel they've tied together","something wrapped in oilskin strapped to their back","the look of someone who has been walking since before dawn"],
+    extra:["They are walking faster than their injuries suggest they should.","They have not eaten since before yesterday.","They keep taking a road that loops back to the same junction.","Something rattles inside their pack when they move. They ignore it.","They are being followed. They haven't decided what to do about it yet.","They know this road better than they should for a first-time traveler.","They have stopped twice to change direction for no clear reason.","They are measuring the distance to the horizon and mouthing numbers.","They passed the same milestone an hour ago going the other way.","They are carrying more than they can comfortably manage and refusing help.","The road they came from shows no footprints. They came from somewhere else.","They check the sky more than the road.","They have the look of someone who left without saying goodbye.","Their boots are wrong for this terrain. They don't seem to notice.","They are singing quietly to themselves and stop when they realize they're heard.","They have been on this road before. A long time ago. It didn't go well."],
+    wants:["Company for the next leg of the road.","Someone to carry this — just for a while.","A reliable account of what lies ahead.","To know if there's a toll at the next crossing.","A place to sleep that isn't the ditch.","Help with the wheel. Or the horse. Or both.","News from the last settlement they passed through.","Someone to take this parcel the rest of the way."],
+    secrets:["They are not going to their stated destination.","They are being paid to delay someone ahead of them on the road.","They took this road specifically because they knew you'd be on it.","The parcel they're carrying is addressed to someone who is dead.","They haven't been home in eleven years. This road leads there.","They saw something on the road last night. They won't describe it."],
+  },
+};
+
+const DATA = {
+  race:["half-orc","gnome","wood elf","tiefling","dwarf","halfling","dragonborn","human","aasimar","githzerai","tabaxi","firbolg","goliath","kenku","lizardfolk","tortle","yuan-ti pureblood","changeling","goblin","warforged"],
+  visual:["a shattered monocle","an eyepatch stitched with gold thread","seven mismatched earrings","a beard braided with tiny fish bones","paint-stained fingers","a cloak inside-out and backwards","a hat three sizes too large","a missing front tooth replaced with amber","ceremonial face tattoos","a glass eye that doesn't quite track","a burn scar shaped like a map","coin-sized freckles","iridescent scales around the jawline","a crescent moon scar along the jaw","deep silver streaks through their hair","no eyebrows — replaced with fine tattoos","a prosthetic hand carved from driftwood","one ear significantly larger than the other","a perpetual squint","a nose broken at least three times"],
+};
+const NAMES = {"half-orc":["Grukka","Morg","Dasha","Vrath","Yelka","Brond"],"gnome":["Fizwick","Rennle","Tippi","Dazlo","Miv","Snorri"],"wood elf":["Aerith","Sylvas","Liriel","Caladwen","Finn","Tauron"],"tiefling":["Xanathos","Zariel","Lyris","Morwen","Calyx","Nyx"],"dwarf":["Brundar","Helka","Torvik","Greta","Aldric","Marta"],"halfling":["Pip","Rosie","Cob","Merry","Tansy","Bram"],"dragonborn":["Arjhan","Balasar","Donaar","Ghesh","Rhogar","Sora"],"human":["Aldric","Mira","Sven","Tova","Castor","Lena"],"aasimar":["Seraph","Valiel","Oryn","Lumos","Caela","Zira"],"githzerai":["Zerthimon","Kith","Rak Tulam","Mira'el","Xan"],"tabaxi":["Jade Paw","Spark of Flint","Distant Rain","Copper Bell"],"firbolg":["Oskar","Brena","Tarl","Wyn","Gorm","Hilda"],"goliath":["Aukan","Keothi","Maveith","Thotham","Vimak"],"kenku":["Scratch","Whisper","Echo","Clatter","Rustle"],"lizardfolk":["Sark","Lissk","Thrak","Viss","Krix","Slith"],"tortle":["Remy","Shell","Gravel","Mossback","Tide"],"yuan-ti pureblood":["Sseth","Varas","Nissa","Zith","Kaliss"],"changeling":["Mist","Gray","Flux","Veil","Null","Shade"],"goblin":["Howl","Fang","Briar","Claw","Dusk"],"warforged":["Unit Seven","Bastion","Forge","Remnant","Arbiter"]};
+const LASTNAMES = {"half-orc":["Ironjaw","Bloodtusk","Ashcroft","Grimholt","Stoneback","Blackmoor"],"gnome":["Thistlewick","Copperkettle","Wobblespring","Fizzlebang","Nettlecup","Brasswick"],"wood elf":["Dawnwhisper","Silverleaf","Moonshadow","Starholm","Greenbough","Willowmere"],"tiefling":["Ashveil","Duskmore","Vex","Thornblood","Cinders","Malechar"],"dwarf":["Ironforge","Stonemantle","Coppervein","Goldbeard","Deepdelve","Hammerfall"],"halfling":["Goodbarrel","Thistledown","Underhill","Brightfoot","Meadowsong","Burrows"],"dragonborn":["Crixius","Narrash","Verthica","Aurix","Marastra","Dracovur"],"human":["Ashford","Crane","Hollowell","Drayne","Mercer","Voss"],"aasimar":["Dawnveil","Lightward","Celestis","Aurel","Silvermark","Holybright"],"githzerai":["Zerth","Vlaakith","Itharin","Kessek","Mith'ral","Rathis"],"tabaxi":["of the Long Road","of the Amber Dusk","of the Cracked Bell","of the Still Water"],"firbolg":["of the Green Wood","of the Standing Stone","of the Buried Root","of the High Mist"],"goliath":["Kavakus","Theleran","Miresk","Vokothi","Hadanur","Skavar"],"kenku":["Halfnote","Tinderbox","Gravel","Deadlock","Stillwater"],"lizardfolk":["Ssarkath","Ikrix","Vethiss","Krausk","Ssissith","Kaxiss"],"tortle":["of the Slow Current","of the Salt Shore","of the Deep Reef","of the Long Drift"],"yuan-ti pureblood":["Sethiss","Varak","Nasstrix","Kalisseth","Varakai","Thessith"],"changeling":["Noface","Twovoice","Shifting","Blank","Hollow","Elsewhere"],"goblin":["Runepelt","Ashclaw","Darktrack","Ironmane","Wildthorn","Greymuzzle"],"warforged":["Mark IV","the Unbroken","of House Cannith","the Last","Reforged","Null-Seven"]};
+const RACE_MODS = {"half-orc":{str:2,dex:0,con:1,int:-1,wis:0,cha:-1},"gnome":{str:-2,dex:1,con:0,int:3,wis:1,cha:1},"wood elf":{str:0,dex:3,con:0,int:1,wis:2,cha:1},"tiefling":{str:0,dex:1,con:0,int:2,wis:0,cha:3},"dwarf":{str:1,dex:-1,con:3,int:0,wis:1,cha:-1},"halfling":{str:-2,dex:3,con:0,int:0,wis:1,cha:2},"dragonborn":{str:2,dex:0,con:1,int:0,wis:0,cha:2},"human":{str:1,dex:1,con:1,int:1,wis:1,cha:1},"aasimar":{str:0,dex:0,con:1,int:1,wis:2,cha:3},"githzerai":{str:0,dex:2,con:0,int:2,wis:3,cha:-1},"tabaxi":{str:0,dex:3,con:0,int:1,wis:1,cha:2},"firbolg":{str:2,dex:0,con:1,int:0,wis:3,cha:-1},"goliath":{str:3,dex:0,con:2,int:-1,wis:1,cha:-1},"kenku":{str:-1,dex:3,con:0,int:1,wis:1,cha:0},"lizardfolk":{str:2,dex:0,con:2,int:-1,wis:1,cha:-2},"tortle":{str:2,dex:-1,con:3,int:0,wis:2,cha:0},"yuan-ti pureblood":{str:0,dex:2,con:0,int:2,wis:0,cha:3},"changeling":{str:-1,dex:2,con:0,int:1,wis:0,cha:3},"goblin":{str:1,dex:2,con:1,int:0,wis:1,cha:-1},"warforged":{str:1,dex:0,con:3,int:1,wis:0,cha:-2}};
+const DESCS = ["Nervous eyes that dart to every exit.","Speaks in riddles, laughs at nothing.","Smells of cheap wine and cheaper decisions.","Hands that haven't stopped shaking in years.","Too calm. Unsettlingly calm.","Radiates the energy of someone owed money.","Scars that tell a story they won't.","Always half a step away from running.","The kind of face you forget immediately.","Cheerful in a way that feels rehearsed.","Watches doorways more than people.","Laughs a beat too late at everything."];
+const ITEMS = [
+  ["a stub of candle","a small knife","a wooden comb","a crumpled note","a dried apple","a brass button","a clay pipe","a smooth river stone","a small mirror","a cork stopper","a piece of chalk","a bent nail","a fish hook","a tooth, not theirs","a tin whistle","a stub of charcoal","a small bell","a chunk of wax","a scrap of parchment","a cracked lens","a single earring","a wooden button","a fragment of a map","a worn boot lace","a spool of thread"],
+  ["a vial of ink","a small compass","a folding knife","a pouch of herbs","a whetstone","a tin of grease","a small hand mirror","a pair of loaded dice","a pocket watch, stopped","a small chisel","a spare set of dice","a coil of thin wire"],
+  ["a lucky coin","a glowing pebble","a key to nothing","a north-pointing thread","a ring, warm near danger"]
+];
+const pickItem = () => { const r=Math.random(); if(r<0.75)return pick(ITEMS[0]); if(r<0.97)return pick(ITEMS[1]); return pick(ITEMS[2]); };
+const PHYSICAL_TRAITS = ["tall","short","stocky","wiry","gaunt","broad","lithe","hunched","blonde","auburn","silver-haired","bald","grey","dark-haired","red-haired","pale","ruddy","weathered","scarred","freckled","tattooed","muscular","slender","heavyset","lanky","petite","imposing","fast","nimble","slow","lumbering","graceful","clumsy","one-eyed","grey-bearded","sharp-nosed","hollow-cheeked"];
+const CHARACTER_TRAITS = ["intimidating","suspicious","charming","deceitful","paranoid","reckless","cautious","greedy","generous","selfish","proud","humble","bitter","cheerful","sullen","volatile","serene","anxious","fearless","cunning","foolish","loyal","cowardly","brave","vain","unkempt","evasive","honest","forgetful","fastidious","calculating","impulsive","mysterious","boastful","secretive","nervous","arrogant","meek"];
+
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+const fmt  = v  => (v>=0?"+":"")+v;
+const clamp = v => Math.max(-4,Math.min(4,v));
+const jitter = () => Math.floor(Math.random()*3)-1;
+const STATS   = ["str","dex","con","int","wis","cha"];
+const SLABELS = ["STR","DEX","CON","INT","WIS","CHA"];
+const STORAGE_KEY = "npc_conjurer_library";
+
+const loadLibrary = () => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]"); } catch(e){ return []; } };
+const saveLibrary = lib => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(lib)); } catch(e){} };
+
+// ── EXPORT: generate standalone HTML for a single NPC ─────────────────────
+function exportNPC(npc) {
+  const t = THEMES[npc.themeKey || "default"];
+  const statsRows = STATS.map((s,i) => `
+    <div class="stat-box" onclick="rollStat('${s}','${SLABELS[i]}',${npc[s]})">
+      <div class="stat-lbl">${SLABELS[i]}</div>
+      <div class="stat-val ${npc[s]>=0?'pos':'neg'}">${fmt(npc[s])}</div>
+    </div>`).join('');
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>${npc.name} — NPC Conjurer</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;-webkit-font-smoothing:none}
+body{background:${t.bg};color:${t.primary};font-family:'Silkscreen',monospace;height:100vh;display:flex;flex-direction:column}
+.hdr{border-bottom:1px solid ${t.dimPri};padding:14px 18px 12px;background:${t.bgHdr};flex-shrink:0}
+.hdr-title{font-family:'Press Start 2P',monospace;font-size:clamp(.75rem,3.5vw,1.1rem);color:${t.primary};text-shadow:0 0 16px ${t.primary}88}
+.sheet-body{flex:1;padding:10px 14px 12px;display:flex;flex-direction:column;overflow:hidden;gap:8px}
+.sheet-sentence{font-family:'Silkscreen',monospace;color:${t.accent};text-shadow:0 0 8px ${t.accent}66;line-height:1.85;border:1px solid ${t.dimAcc};padding:10px 12px;flex:0 0 22%;display:block;overflow:hidden;font-size:1rem}
+.sheet-main{display:flex;flex-direction:row;gap:8px;flex:1;min-height:0}
+.stat-col{display:flex;flex-direction:column;gap:5px;flex-shrink:0;width:50px}
+.stat-box{border:1px solid ${t.dimPri};display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 2px;flex:1;cursor:pointer}
+.stat-lbl{font-size:.55rem;color:${t.dimPri};letter-spacing:.05em;margin-bottom:4px;text-align:center}
+.stat-val{font-family:'Silkscreen',monospace;font-size:clamp(.75rem,3.2vw,1.1rem);line-height:1;text-align:center}
+.pos{color:${t.primary};text-shadow:0 0 8px ${t.primary}88}
+.neg{color:${t.neg};text-shadow:0 0 6px ${t.neg}88}
+.info-col{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0;position:relative}
+.sheet-namebar{border:1px solid ${t.dimPri};padding:6px 10px;flex-shrink:0;position:relative}
+.sheet-name-label{font-size:.42rem;color:${t.dimPri};letter-spacing:.1em;margin-bottom:4px}
+.sheet-name{font-family:'Press Start 2P',monospace;font-size:clamp(1rem,4.5vw,1.5rem);color:${t.primary};text-shadow:0 0 16px ${t.primary}88;line-height:1.5}
+.sheet-race-tag{font-size:.55rem;color:${t.dimPri};letter-spacing:.06em;position:absolute;top:6px;right:10px}
+.sheet-traits{display:flex;gap:8px;margin-top:5px}
+.trait-tag{font-size:.72rem;color:${t.dimPri};letter-spacing:.06em}
+.info-box{border:1px solid ${t.dimPri};padding:5px 9px;flex:1;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.info-box-label{font-size:.52rem;color:${t.primary};letter-spacing:.1em;margin-bottom:3px;flex-shrink:0}
+.info-box-val{font-family:'Silkscreen',monospace;font-size:.55rem;color:${t.primary}cc;line-height:1.6;overflow:hidden}
+.dice-overlay{position:absolute;inset:0;background:${t.bg};border:1px solid ${t.dimAcc};display:none;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;z-index:10}
+.dice-overlay.show{display:flex}
+.dice-close{position:absolute;top:6px;right:8px;font-size:.55rem;color:${t.dimAcc}}
+.dice-label{font-size:.42rem;color:${t.dimAcc};letter-spacing:.12em;margin-bottom:8px}
+.dice-d20{font-size:.85rem;color:${t.dimAcc};margin-bottom:4px}
+.dice-mod{font-size:.38rem;color:${t.dimAcc};margin-bottom:10px}
+.dice-total{font-family:'Press Start 2P',monospace;font-size:clamp(2rem,9vw,3rem);color:${t.primary};text-shadow:0 0 20px ${t.primary}cc;line-height:1}
+</style>
+</head>
+<body>
+<div class="hdr"><div class="hdr-title">NPC CONJURER</div></div>
+<div class="sheet-body">
+  <div class="sheet-main">
+    <div class="stat-col">${statsRows}</div>
+    <div class="info-col">
+      <div class="dice-overlay" id="diceOverlay" onclick="closeDice()">
+        <div class="dice-close">[ X ]</div>
+        <div class="dice-label" id="diceLabel"></div>
+        <div class="dice-d20" id="diceD20"></div>
+        <div class="dice-mod" id="diceMod"></div>
+        <div class="dice-total" id="diceTotal"></div>
+      </div>
+      <div class="sheet-namebar">
+        <div class="sheet-name-label">CHARACTER NAME</div>
+        <div class="sheet-name">${npc.name}</div>
+        <div class="sheet-race-tag">${npc.race}</div>
+        <div class="sheet-traits">
+          ${(npc.traits||[]).slice(0,2).map(tr=>`<span class="trait-tag">[ ${tr} ]</span>`).join('')}
+        </div>
+      </div>
+      <div class="info-box">
+        <div class="info-box-label">POCKETS</div>
+        <div class="info-box-val">${(npc.pockets||[]).join(', ')} — ${npc.gold}gp</div>
+      </div>
+      <div class="info-box">
+        <div class="info-box-label">WANTS</div>
+        <div class="info-box-val">${npc.wants}</div>
+      </div>
+      <div class="info-box">
+        <div class="info-box-label">SECRET</div>
+        <div class="info-box-val">${npc.secret}</div>
+      </div>
+    </div>
+  </div>
+  <div class="sheet-sentence">
+    You see a ${npc.race} with ${npc.visual} and ${npc.secondary}.${npc.extraLines&&npc.extraLines.length?' '+npc.extraLines.join(' '):''}
+  </div>
+</div>
+<script>
+function rollStat(s,label,mod){
+  var d20=Math.floor(Math.random()*20)+1;
+  var total=d20+mod;
+  document.getElementById('diceLabel').textContent=label+' CHECK';
+  document.getElementById('diceD20').textContent='d20 \u2192 '+d20;
+  document.getElementById('diceMod').textContent=(mod>=0?'+':'')+mod+' modifier';
+  document.getElementById('diceTotal').textContent=total;
+  document.getElementById('diceOverlay').classList.add('show');
+}
+function closeDice(){ document.getElementById('diceOverlay').classList.remove('show'); }
+<\/script>
+</body>
+</html>`;
+  const blob = new Blob([html], {type:'text/html'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = (npc.name.replace(/\s+/g,'_'))+'.html';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── CSS ───────────────────────────────────────────────────────────────────
+const makeCss = t => `
+  html, body { font-size: 16px; }
+  @media (min-width: 600px)  { html, body { font-size: 18px; } }
+  @media (min-width: 900px)  { html, body { font-size: 22px; } }
+  @media (min-width: 1200px) { html, body { font-size: 26px; } }
+
+  .root{background:${t.bg};color:${t.primary};height:100vh;display:flex;flex-direction:column;font-family:'Silkscreen',monospace}
+  .page{flex:1;display:flex;flex-direction:column;overflow:hidden;max-width:900px;width:100%;margin:0 auto;align-self:stretch;position:relative;z-index:1}
+  .page.enter{animation:pageIn .35s steps(8,end) forwards}
+  .page.exit{animation:pageOut .2s steps(6,end) forwards;pointer-events:none}
+  @keyframes pageIn{
+    0%{opacity:0;clip-path:inset(100% 0 0 0)}
+    30%{opacity:.7;clip-path:inset(60% 0 0 0)}
+    60%{opacity:.9;clip-path:inset(20% 0 0 0)}
+    100%{opacity:1;clip-path:inset(0% 0 0 0)}
+  }
+  @keyframes pageOut{
+    0%{opacity:1;clip-path:inset(0 0 0% 0)}
+    50%{opacity:.5;clip-path:inset(0 0 50% 0)}
+    100%{opacity:0;clip-path:inset(0 0 100% 0)}
+  }
+  .lib-page{flex:1;display:flex;flex-direction:column;overflow:hidden;max-width:900px;width:100%;margin:0 auto;align-self:stretch;position:relative;z-index:1}
+  .lib-page.enter{animation:pageIn .35s steps(8,end) forwards}
+  @keyframes flicker{0%{opacity:0}10%{opacity:.8}12%{opacity:.1}15%{opacity:.9}100%{opacity:1}}
+
+  .hdr{border-bottom:1px solid ${t.dimPri};padding:.9em 1.1em .75em;background:${t.bgHdr};display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+  .hdr-title{font-family:'Press Start 2P',monospace;font-size:clamp(.75rem,3.5vw,1.4em);color:${t.primary};text-shadow:0 0 16px ${t.primary}88,0 0 32px ${t.primary}44;line-height:1.4}
+  .hdr-right{display:none}
+  .bottom-bar{display:flex;gap:.5em;padding:.6em .9em;border-top:1px solid ${t.darkPri};background:${t.bgHdr};flex-shrink:0;align-items:center;justify-content:flex-end}
+  .bottom-bar.spread{justify-content:space-between}
+  .btn-icon{background:transparent;border:1px solid ${t.dimPri};color:${t.dimPri};font-size:1.1em;width:2.6em;height:2.6em;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:border-color .15s,color .15s;-webkit-tap-highlight-color:transparent;flex-shrink:0;font-family:'Silkscreen',monospace;touch-action:manipulation}
+  .btn-icon:hover{border-color:${t.primary};color:${t.primary}}
+  .btn-icon:active{color:#fff;border-color:#fff}
+
+  .env-toggle{display:flex;gap:.4em;padding:0 0 .75em;flex-shrink:0;flex-wrap:nowrap;overflow-x:auto}
+  .env-btn{flex:1;padding:.45em .25em;background:transparent;border:1px solid ${t.darkPri};color:${t.dimPri};font-family:'Silkscreen',monospace;font-size:.55em;letter-spacing:.07em;cursor:pointer;transition:border-color .15s,color .15s,background .15s;-webkit-tap-highlight-color:transparent;white-space:nowrap}
+  .env-btn.active{border-color:${t.primary};color:${t.primary};background:${t.primary}18}
+  .env-btn:hover{border-color:${t.dimPri};color:${t.primary}}
+
+  .enc-body{flex:1;padding:1.2em 1.2em 1.5em;display:flex;flex-direction:column;justify-content:space-between}
+  .sentence{font-family:'Silkscreen',monospace;font-size:clamp(1.1rem,5.5vw,1.75em);line-height:2;color:${t.primary}}
+  .slot{color:${t.accent};text-shadow:0 0 8px ${t.accent}88;cursor:pointer;border-bottom:2px solid ${t.dimAcc};-webkit-tap-highlight-color:transparent;touch-action:manipulation;padding:.25em .1em}
+  .slot:hover{color:#fff}
+  .slot:active{color:#fff}
+  .slot.spin{animation:glitch .22s steps(3,end)}
+  @keyframes glitch{0%{opacity:0;letter-spacing:.12em}40%{opacity:1;letter-spacing:-.02em}100%{opacity:1;letter-spacing:normal}}
+  .cursor{display:inline-block;width:.5em;height:.85em;background:${t.primary};vertical-align:text-bottom;margin-left:.2em;animation:blink 1s step-end infinite;box-shadow:0 0 8px ${t.primary}88}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+  .btn-plus{display:inline-block;font-family:'Silkscreen',monospace;font-size:clamp(1rem,4vw,1.4em);color:${t.dimPri};background:transparent;border:1px solid ${t.dimPri};border-radius:2px;cursor:pointer;padding:0 .3em;line-height:1.2;vertical-align:middle;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  .btn-plus:hover{color:${t.primary};border-color:${t.primary}}
+  .btn-plus:active{color:#fff}
+  .btn-minus{display:inline-block;font-family:'Silkscreen',monospace;font-size:clamp(1rem,4vw,1.4em);color:${t.dimPri};background:transparent;border:1px solid ${t.dimPri};border-radius:2px;cursor:pointer;padding:0 .3em;line-height:1.2;vertical-align:middle;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  .btn-minus:hover{color:${t.neg};border-color:${t.neg}}
+  .btn-minus:active{color:#fff}
+  .enc-footer{flex-shrink:0;padding-bottom:2.5em}
+  .divider{font-size:.5em;color:${t.darkPri};overflow:hidden;white-space:nowrap;margin-bottom:.9em}
+  .btn-primary{display:block;width:100%;padding:1.2em;background:${t.btnBg};border:1px solid ${t.btnBg};color:${t.btnFg};font-family:'Silkscreen',monospace;font-size:clamp(.9rem,4vw,1.1em);letter-spacing:.1em;cursor:pointer;transition:background .15s,filter .15s;-webkit-tap-highlight-color:transparent;touch-action:manipulation;line-height:1.6}
+  .btn-primary:before{content:'> ';opacity:.5}
+  .btn-primary:hover{filter:brightness(1.1)}
+  .btn-primary:active{filter:brightness(.85)}
+
+  .sheet-body{flex:1;padding:.65em .9em .75em;display:flex;flex-direction:column;overflow:hidden;gap:.5em}
+  .sheet-sentence{font-family:'Silkscreen',monospace;color:${t.accent};text-shadow:0 0 8px ${t.accent}66;line-height:1.85;border:1px solid ${t.dimAcc};padding:.65em .75em;flex:0 0 25%;display:block;overflow:hidden}
+  .sheet-namebar{border:1px solid ${t.dimPri};padding:.4em .65em;flex-shrink:0;position:relative}
+  .sheet-name-label{font-size:.48em;color:${t.dimPri};letter-spacing:.1em;margin-bottom:.3em}
+  .sheet-name{font-family:'Press Start 2P',monospace;font-size:clamp(1rem,4.5vw,1.2em);color:${t.primary};text-shadow:0 0 16px ${t.primary}88;line-height:1.5}
+  .sheet-race-tag{font-size:.55em;color:${t.dimPri};letter-spacing:.06em;position:absolute;top:.5em;right:.65em}
+  .sheet-traits-inline{display:flex;gap:.5em;margin-top:.35em;white-space:nowrap;overflow:hidden;padding-right:.6em}
+  .trait-tag{font-family:'Silkscreen',monospace;font-size:.65em;color:${t.dimPri};letter-spacing:.06em}
+
+  .sheet-main{display:flex;flex-direction:row;gap:.5em;flex:1;min-height:0}
+  .stat-col{display:flex;flex-direction:column;gap:.35em;flex-shrink:0;width:3.5em}
+  .stat-box{border:1px solid ${t.dimPri};display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.25em .1em;flex:1;cursor:pointer;transition:border-color .15s}
+  .stat-box:hover{border-color:${t.primary}}
+  .stat-box-lbl{font-size:.52em;color:${t.dimPri};letter-spacing:.05em;margin-bottom:.25em;text-align:center}
+  .stat-box-val{font-family:'Silkscreen',monospace;font-size:clamp(.75rem,3.2vw,.95em);line-height:1;text-align:center}
+  .pos{color:${t.primary};text-shadow:0 0 8px ${t.primary}88}
+  .neg{color:${t.neg};text-shadow:0 0 6px ${t.neg}88}
+
+  .info-col{display:flex;flex-direction:column;gap:.35em;flex:1;min-width:0}
+  .info-box{border:1px solid ${t.dimPri};padding:.35em .6em;flex:1;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+  .info-box-label{font-size:.52em;color:${t.primary};letter-spacing:.1em;margin-bottom:.2em;flex-shrink:0;display:flex;align-items:center;justify-content:space-between}
+  .field-reroll{font-size:.9em;color:${t.dimPri};cursor:pointer;transition:color .15s;padding:.1em .2em;-webkit-tap-highlight-color:transparent}
+  .field-reroll:hover{color:${t.primary}}
+  .info-box-val{font-family:'Silkscreen',monospace;font-size:.55em;color:${t.primary}cc;line-height:1.6;overflow:hidden}
+
+  .dice-overlay{position:absolute;inset:0;background:${t.bg};border:1px solid ${t.dimAcc};display:flex;flex-direction:column;align-items:center;justify-content:center;animation:flicker .2s ease-out;cursor:pointer;z-index:10}
+  .dice-close{position:absolute;top:.4em;right:.5em;font-size:.55em;color:${t.dimAcc};letter-spacing:.05em}
+  .dice-label{font-size:.48em;color:${t.dimAcc};letter-spacing:.12em;margin-bottom:.5em}
+  .dice-d20{font-family:'Silkscreen',monospace;font-size:.85em;color:${t.dimAcc};line-height:1;margin-bottom:.25em}
+  .dice-mod{font-size:.44em;color:${t.dimAcc};letter-spacing:.06em;margin-bottom:.65em}
+  .dice-total{font-family:'Press Start 2P',monospace;font-size:clamp(2rem,9vw,2.5em);color:${t.primary};text-shadow:0 0 20px ${t.primary}cc;line-height:1}
+
+  /* LIBRARY */
+
+  .lib-body{flex:1;overflow-y:auto;padding:.75em .9em 1.2em;display:flex;flex-direction:column;gap:.5em}
+  .lib-empty{font-size:.65em;color:${t.dimPri};text-align:center;margin-top:2.5em;line-height:2}
+  .lib-card{border:1px solid ${t.dimPri};padding:.65em .75em;display:flex;align-items:center;gap:.65em;cursor:pointer;transition:border-color .15s}
+  .lib-card:hover{border-color:${t.primary}}
+  .lib-card-info{flex:1;min-width:0}
+  .lib-card-name{font-family:'Press Start 2P',monospace;font-size:.65em;color:${t.primary};margin-bottom:.3em;line-height:1.4}
+  .lib-card-sub{font-size:.48em;color:${t.dimPri};letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lib-card-actions{display:flex;gap:.4em;flex-shrink:0}
+  .lib-btn{background:transparent;border:1px solid ${t.dimPri};color:${t.dimPri};font-family:'Silkscreen',monospace;font-size:.5em;padding:.4em .55em;cursor:pointer;transition:border-color .15s,color .15s;-webkit-tap-highlight-color:transparent;white-space:nowrap}
+  .lib-btn:hover{border-color:${t.primary};color:${t.primary}}
+  .lib-btn.danger:hover{border-color:${t.neg};color:${t.neg}}
+`;
+
+// ── D20 BOUNCING DICE CANVAS ──────────────────────────────────────────────
+function D20Canvas({ roll, theme: t, onClose, fmt }) {
+  const canvasRef = useRef(null);
+  const frameRef  = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, H = canvas.height;
+
+    // pixel size — everything on a 4px grid
+    const P = 4;
+
+    // d20 pixel sprite: 1=body, 2=edge, 3=inner line, 0=empty
+    // 15x17 grid
+    const SPRITE = [
+      [0,0,0,0,0,2,2,2,2,2,0,0,0,0,0],
+      [0,0,0,0,2,1,1,1,1,1,2,0,0,0,0],
+      [0,0,0,2,1,1,1,1,1,1,1,2,0,0,0],
+      [0,0,2,1,1,1,3,1,3,1,1,1,2,0,0],
+      [0,2,1,1,1,3,1,1,1,3,1,1,1,2,0],
+      [2,1,1,1,3,1,1,1,1,1,3,1,1,1,2],
+      [2,1,1,3,1,1,1,1,1,1,1,3,1,1,2],
+      [2,1,1,1,1,1,1,1,1,1,1,1,1,1,2],
+      [2,1,1,1,1,1,1,1,1,1,1,1,1,1,2],
+      [2,1,1,3,1,1,1,1,1,1,1,3,1,1,2],
+      [2,1,1,1,3,1,1,1,1,1,3,1,1,1,2],
+      [0,2,1,1,1,3,1,1,1,3,1,1,1,2,0],
+      [0,0,2,1,1,1,3,1,3,1,1,1,2,0,0],
+      [0,0,0,2,1,1,1,1,1,1,1,2,0,0,0],
+      [0,0,0,0,2,1,1,1,1,1,2,0,0,0,0],
+      [0,0,0,0,0,2,1,1,1,2,0,0,0,0,0],
+      [0,0,0,0,0,0,2,2,2,0,0,0,0,0,0],
+    ];
+
+    const SW = SPRITE[0].length * P;
+    const SH = SPRITE.length * P;
+
+    // parse hex → [r,g,b]
+    const hex2rgb = h => {
+      const c = h.replace('#','');
+      return [parseInt(c.slice(0,2),16), parseInt(c.slice(2,4),16), parseInt(c.slice(4,6),16)];
+    };
+    const [bR,bG,bB] = hex2rgb(t.btnBg.startsWith('#') ? t.btnBg : '#39ff14');
+    const bodyC  = `rgb(${Math.max(80,bR)},${Math.max(80,bG)},${Math.max(80,bB)})`;
+    const lightC = `rgb(${Math.min(255,bR+90)},${Math.min(255,bG+90)},${Math.min(255,bB+90)})`;
+    const edgeC  = `rgb(${Math.max(0,bR-60)},${Math.max(0,bG-60)},${Math.max(0,bB-60)})`;
+    const lineC  = `rgb(${Math.max(0,bR-30)},${Math.max(0,bG-30)},${Math.max(0,bB-30)})`;
+
+    const drawSprite = (cx, cy, face, shakeX, shakeY, squishX, squishY) => {
+      const ox = Math.floor(cx - SW*squishX/2) + shakeX;
+      const oy = Math.floor(cy - SH*squishY/2) + shakeY;
+      SPRITE.forEach((row, ry) => {
+        row.forEach((cell, rx) => {
+          if (!cell) return;
+          const px = ox + Math.floor(rx * P * squishX);
+          const py = oy + Math.floor(ry * P * squishY);
+          const pw = Math.ceil(P * squishX);
+          const ph = Math.ceil(P * squishY);
+          if (cell === 2) ctx.fillStyle = edgeC;
+          else if (cell === 3) ctx.fillStyle = lineC;
+          else ctx.fillStyle = bodyC;
+          ctx.fillRect(px, py, pw, ph);
+          // highlight top-left pixels for depth
+          if (cell === 1 && ry < 4) {
+            ctx.fillStyle = lightC;
+            ctx.fillRect(px, py, Math.ceil(pw/2), Math.ceil(ph/2));
+          }
+        });
+      });
+      // face number
+      ctx.font = `bold ${Math.floor(P*3.2)}px "Press Start 2P", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = t.btnFg.startsWith('#') ? t.btnFg : '#000';
+      ctx.fillText(String(face), ox + Math.floor(SW*squishX/2), oy + Math.floor(SH*squishY*0.52));
+    };
+
+    // physics
+    let frame = 0;
+    let phase = 'rolling'; // keep for compat // rolling → landing → settled
+    let phaseTimer = 0;
+    let face = Math.floor(Math.random()*20)+1;
+    let faceTimer = 0;
+
+    // bounce position
+    let by = H * 0.35;
+    let bvy = 0;
+    const FLOOR = H * 0.45;
+    const GRAVITY = 0.6;
+    let bounces = 0;
+    let shakeX = 0, shakeY = 0;
+    let squishX = 1, squishY = 1;
+    let rolling = true;
+
+    const loop = () => {
+      ctx.clearRect(0, 0, W, H);
+
+      frame++;
+      faceTimer++;
+
+      // spin through faces while rolling
+      if (rolling && faceTimer % 3 === 0) {
+        face = Math.floor(Math.random()*20)+1;
+      }
+
+      // physics
+      if (rolling) {
+        bvy += GRAVITY;
+        by += bvy;
+
+        // shake while airborne
+        shakeX = rolling && by < FLOOR ? Math.floor((Math.random()-0.5)*6) : 0;
+        shakeY = rolling && by < FLOOR ? Math.floor((Math.random()-0.5)*4) : 0;
+
+        if (by >= FLOOR) {
+          by = FLOOR;
+          bounces++;
+          const energy = Math.max(0, 1 - bounces * 0.32);
+          bvy = -(12 + Math.random()*4) * energy;
+          // squish on impact
+          squishX = 1 + 0.35 * energy;
+          squishY = 1 - 0.28 * energy;
+          setTimeout(() => { squishX = 1 - 0.12; squishY = 1 + 0.12; }, 60);
+          setTimeout(() => { squishX = 1; squishY = 1; }, 130);
+
+          if (bounces >= 3 && energy < 0.15) {
+            rolling = false;
+            by = FLOOR;
+            bvy = 0;
+            face = roll.d20;
+            squishX = 1; squishY = 1; shakeX = 0; shakeY = 0;
+          }
+        }
+      }
+
+      // shadow
+      const shadowAlpha = 0.4 * (1 - (FLOOR-by)/(FLOOR-H*0.1) * 0.7);
+      const shadowW = SW * squishX * (0.6 + (FLOOR-by)/FLOOR * 0.4);
+      ctx.fillStyle = `rgba(0,0,0,${Math.max(0,Math.min(0.5,shadowAlpha))})`;
+      ctx.fillRect(
+        Math.floor(W/2 - shadowW/2), Math.floor(FLOOR + P*2),
+        Math.ceil(shadowW), P
+      );
+
+      drawSprite(W/2, by, face, shakeX, shakeY, squishX, squishY);
+
+      // settled result text
+      if (!rolling) {
+        const isCrit   = roll.crit === 'crit';
+        const isFumble = roll.crit === 'fumble';
+
+        // crit/fumble flash — alternate color every 8 frames
+        const flashOn = Math.floor(frame / 8) % 2 === 0;
+
+        if (isCrit || isFumble) {
+          // banner background
+          const bannerColor = isCrit ? 'rgba(255,180,0,0.18)' : 'rgba(180,0,0,0.18)';
+          ctx.fillStyle = bannerColor;
+          ctx.fillRect(0, FLOOR + H*0.18, W, H*0.22);
+
+          // CRITICAL / FUMBLE label
+          ctx.font = `bold ${Math.floor(H*0.07)}px "Press Start 2P", monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = flashOn
+            ? (isCrit ? '#ffcc00' : '#ff3333')
+            : (isCrit ? '#ffaa00' : '#cc0000');
+          ctx.fillText(isCrit ? 'CRITICAL!' : 'FUMBLE.', W/2, FLOOR + H*0.24);
+
+          // result number smaller below
+          ctx.font = `bold ${Math.floor(H*0.08)}px "Press Start 2P", monospace`;
+          ctx.fillStyle = isCrit ? '#ffcc00' : '#ff6666';
+          ctx.fillText(`= ${roll.total}`, W/2, FLOOR + H*0.36);
+        } else {
+          ctx.font = `bold ${Math.floor(H*0.10)}px "Press Start 2P", monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = t.primary;
+          ctx.fillText(`= ${roll.total}`, W/2, FLOOR + H*0.30);
+        }
+
+        ctx.font = `${Math.floor(H*0.038)}px "Silkscreen", monospace`;
+        ctx.fillStyle = t.dimPri;
+        ctx.fillText(`${roll.label}  mod:${fmt(roll.mod)}`, W/2, FLOOR + H*0.46);
+      }
+
+      frameRef.current = requestAnimationFrame(loop);
+    };
+
+    loop();
+    return () => { if (frameRef.current) cancelAnimationFrame(frameRef.current); };
+  }, [roll.rolling]);
+
+  return (
+    <div onClick={roll.rolling ? undefined : onClose} style={{
+      position:'absolute', inset:0, zIndex:10,
+      background:`${t.bg}ee`, border:`1px solid ${t.dimAcc}`,
+      cursor: roll.rolling ? 'default' : 'pointer',
+    }}>
+      {!roll.rolling && (
+        <div style={{position:'absolute',top:'0.5em',right:'0.7em',
+          fontFamily:"'Silkscreen',monospace", fontSize:'.45em',
+          color:t.dimAcc, letterSpacing:'.05em'}}>[ X ]</div>
+      )}
+      <canvas ref={canvasRef} width={280} height={220}
+        style={{width:'100%',height:'100%',display:'block',imageRendering:'pixelated'}}/>
+    </div>
+  );
+}
+
+// ── AMBIENT CANVAS ────────────────────────────────────────────────────────
+function AmbientCanvas({ themeKey }) {
+  const canvasRef = useRef(null);
+  const frameRef  = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    let particles = [];
+    let W, H;
+    let t = 0;
+
+    const resize = () => {
+      W = canvas.width  = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+      init();
+    };
+
+    // ── SNOW ──────────────────────────────────────────────────────────────
+    const initSnow = () => {
+      particles = Array.from({length: 60}, () => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        size: Math.random() < 0.7 ? 2 : 4,
+        speed: 0.3 + Math.random() * 0.7,
+        drift: (Math.random() - 0.5) * 0.3,
+        opacity: 0.15 + Math.random() * 0.35,
+      }));
+    };
+    const drawSnow = () => {
+      ctx.clearRect(0, 0, W, H);
+      particles.forEach(p => {
+        ctx.fillStyle = `rgba(200,230,255,${p.opacity})`;
+        ctx.fillRect(Math.floor(p.x), Math.floor(p.y), p.size, p.size);
+        p.y += p.speed;
+        p.x += p.drift;
+        if (p.y > H + 4) { p.y = -4; p.x = Math.random() * W; }
+        if (p.x > W + 4) p.x = -4;
+        if (p.x < -4)    p.x = W + 4;
+      });
+    };
+
+    // ── DUNGEON: torch dust + stone edges + drips ───────────────────────────
+
+    const initDungeon = () => {
+      particles = [];
+      for (let i = 0; i < 45; i++) {
+        particles.push({
+          type: 'dust',
+          x: Math.random() * W, y: Math.random() * H,
+          size: 1,
+          vx: (Math.random() - 0.5) * 0.06,
+          vy: (Math.random() - 0.5) * 0.05,
+          phaseX: Math.random() * Math.PI * 2, phaseY: Math.random() * Math.PI * 2,
+          freqX: 0.002 + Math.random() * 0.003, freqY: 0.002 + Math.random() * 0.003,
+          ampX: 0.12 + Math.random() * 0.2, ampY: 0.10 + Math.random() * 0.18,
+          opacity: 0.05 + Math.random() * 0.18,
+          opPhase: Math.random() * Math.PI * 2,
+          opFreq: 0.004 + Math.random() * 0.008,
+          opAmp: 0.04 + Math.random() * 0.10,
+        });
+      }
+    };
+
+    const drawDungeon = () => {
+      ctx.clearRect(0, 0, W, H);
+      t += 0.016;
+
+      const PX = 4;
+      const cols = Math.floor(W / PX);
+      const rows = Math.floor(H / PX);
+
+      // warm pulsing torchlight glow
+      const pulse1 = 1 + Math.sin(t * 1.3) * 0.07 + Math.sin(t * 3.1) * 0.03;
+      const g1 = ctx.createRadialGradient(W*0.5, H*0.55, 0, W*0.5, H*0.55, H * 0.75 * pulse1);
+      g1.addColorStop(0,   'rgba(120,60,10,0.18)');
+      g1.addColorStop(0.4, 'rgba(80,35,5,0.08)');
+      g1.addColorStop(1,   'rgba(0,0,0,0)');
+      ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
+
+      // ── dark stone edge bands ──
+      const edgeCols = Math.floor(cols * 0.22);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < edgeCols; c++) {
+          const alpha = (1 - c / edgeCols) * 0.92;
+          ctx.fillStyle = `rgba(0,0,0,${alpha})`;
+          ctx.fillRect(c * PX, r * PX, PX, PX);
+          ctx.fillRect((cols - 1 - c) * PX, r * PX, PX, PX);
+        }
+      }
+      const edgeRows = Math.floor(rows * 0.14);
+      for (let r = 0; r < edgeRows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const alpha = (1 - r / edgeRows) * 0.88;
+          ctx.fillStyle = `rgba(0,0,0,${alpha})`;
+          ctx.fillRect(c * PX, r * PX, PX, PX);
+          ctx.fillRect(c * PX, (rows - 1 - r) * PX, PX, PX);
+        }
+      }
+
+      particles.forEach(p => {
+        p.phaseX += p.freqX; p.phaseY += p.freqY; p.opPhase += p.opFreq;
+        p.x += p.vx + Math.sin(p.phaseX) * p.ampX;
+        p.y += p.vy + Math.sin(p.phaseY) * p.ampY;
+        if (p.x < 0) p.x = W; if (p.x > W) p.x = 0;
+        if (p.y < 0) p.y = H; if (p.y > H) p.y = 0;
+        const op = Math.max(0, p.opacity + Math.sin(p.opPhase) * p.opAmp);
+        // dungeon palette: muted grey-silver, matching the monochrome UI
+        ctx.fillStyle = `rgba(180,180,185,${op})`;
+        ctx.fillRect(Math.floor(p.x / PX) * PX, Math.floor(p.y / PX) * PX, PX, PX);
+      });
+    };
+
+    // ── TAVERN: firelight + heavy embers ─────────────────────────────────
+    const initTavern = () => {
+      particles = Array.from({length: 45}, () => ({
+        x: W * 0.2 + Math.random() * W * 0.6,
+        y: H * 0.5 + Math.random() * H * 0.5,
+        size: Math.random() < 0.5 ? 2 : Math.random() < 0.8 ? 4 : 6,
+        speedY: 0.6 + Math.random() * 1.4,
+        drift: (Math.random() - 0.5) * 0.8,
+        life: Math.random(),
+        maxLife: 0.3 + Math.random() * 0.7,
+        hue: 20 + Math.floor(Math.random() * 30),
+      }));
+    };
+    const drawTavern = () => {
+      ctx.clearRect(0, 0, W, H);
+      t += 0.02;
+
+      // Strong warm firelight glow from bottom
+      const pulse = 1 + Math.sin(t * 1.3) * 0.08 + Math.sin(t * 2.7) * 0.04;
+      const grad = ctx.createRadialGradient(W/2, H, 0, W/2, H * 0.6, H * 1.3 * pulse);
+      grad.addColorStop(0,   "rgba(220,90,10,0.35)");
+      grad.addColorStop(0.25,"rgba(160,55,5,0.22)");
+      grad.addColorStop(0.55,"rgba(90,30,3,0.10)");
+      grad.addColorStop(1,   "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // secondary flicker from bottom-left (like a second candle)
+      const grad2 = ctx.createRadialGradient(W*0.15, H*0.9, 0, W*0.15, H*0.9, H*0.7);
+      grad2.addColorStop(0,  "rgba(200,70,5,0.2)");
+      grad2.addColorStop(0.4,"rgba(120,40,3,0.08)");
+      grad2.addColorStop(1,  "rgba(0,0,0,0)");
+      ctx.fillStyle = grad2;
+      ctx.fillRect(0, 0, W, H);
+
+      // dark top (smoke near ceiling)
+      const topDark = ctx.createLinearGradient(0, 0, 0, H * 0.25);
+      topDark.addColorStop(0, "rgba(0,0,0,0.55)");
+      topDark.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = topDark;
+      ctx.fillRect(0, 0, W, H * 0.25);
+
+      // embers
+      particles.forEach(p => {
+        p.life += 0.012;
+        if (p.life > p.maxLife) {
+          p.life = 0;
+          p.x = W*0.15 + Math.random()*W*0.7;
+          p.y = H*0.65 + Math.random()*H*0.35;
+          p.size = Math.random() < 0.5 ? 2 : Math.random() < 0.8 ? 4 : 6;
+        }
+        const fade = Math.sin((p.life / p.maxLife) * Math.PI);
+        const bright = 120 + Math.floor(fade * 100);
+        ctx.fillStyle = `rgba(255,${bright},15,${fade * 0.75})`;
+        ctx.fillRect(Math.floor(p.x), Math.floor(p.y), p.size, p.size);
+        p.y -= p.speedY * fade;
+        p.x += p.drift + Math.sin(t * 3 + p.life * 8) * 0.5;
+      });
+    };
+
+    // ── ROAD: tumbleweeds + dust ──────────────────────────────────────────
+    const initRoad = () => {
+      particles = [];
+      // dust motes
+      for (let i = 0; i < 50; i++) {
+        particles.push({
+          type: 'dust',
+          x: Math.random() * W,
+          y: H * 0.25 + Math.random() * H * 0.65,
+          size: 1,
+          speed: 0.6 + Math.random() * 1.8,
+          opacity: 0.08 + Math.random() * 0.2,
+          bob: Math.random() * Math.PI * 2,
+        });
+      }
+      // tumbleweeds
+      for (let i = 0; i < 3; i++) {
+        particles.push({
+          type: 'tumbleweed',
+          x: -40 - Math.random() * W,
+          y: H * 0.55 + Math.random() * H * 0.35,
+          size: 6 + Math.floor(Math.random() * 3) * 4,
+          speed: 1.2 + Math.random() * 2.0,
+          rotation: 0,
+          rotSpeed: 0.05 + Math.random() * 0.08,
+          opacity: 0.25 + Math.random() * 0.3,
+        });
+      }
+    };
+
+    const drawTumbleweed = (p) => {
+      const s = p.size;
+      const x = Math.floor(p.x);
+      const y = Math.floor(p.y);
+      ctx.fillStyle = `rgba(160,130,70,${p.opacity})`;
+      // pixel circle approximation — draw in a cross+corners pattern
+      const pts = [
+        [0,-s],[0,s],[-s,0],[s,0],
+        [-Math.round(s*0.6),-Math.round(s*0.6)],
+        [Math.round(s*0.6),-Math.round(s*0.6)],
+        [-Math.round(s*0.6),Math.round(s*0.6)],
+        [Math.round(s*0.6),Math.round(s*0.6)],
+        [0,-Math.round(s*0.5)],[0,Math.round(s*0.5)],
+        [-Math.round(s*0.5),0],[Math.round(s*0.5),0],
+      ];
+      pts.forEach(([dx,dy]) => {
+        ctx.fillRect(x + dx, y + dy, 2, 2);
+      });
+      // center dot
+      ctx.fillStyle = `rgba(120,95,45,${p.opacity})`;
+      ctx.fillRect(x-1, y-1, 3, 3);
+    };
+
+    const drawRoad = () => {
+      ctx.clearRect(0, 0, W, H);
+      t += 0.018;
+
+      // Dusty ground haze
+      const haze = ctx.createLinearGradient(0, H * 0.45, 0, H);
+      haze.addColorStop(0, "rgba(0,0,0,0)");
+      haze.addColorStop(1, "rgba(70,52,20,0.28)");
+      ctx.fillStyle = haze;
+      ctx.fillRect(0, 0, W, H);
+
+      // Dust cloud gusts — wide horizontal bands
+      const gust = Math.sin(t * 0.7) * 0.5 + 0.5;
+      const dustBand = ctx.createLinearGradient(0, H*0.4, 0, H*0.75);
+      dustBand.addColorStop(0, "rgba(0,0,0,0)");
+      dustBand.addColorStop(0.5, `rgba(100,75,35,${0.06 + gust * 0.1})`);
+      dustBand.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = dustBand;
+      ctx.fillRect(0, 0, W, H);
+
+      // edge vignette
+      const vg = ctx.createRadialGradient(W/2,H/2,H*0.1,W/2,H/2,H*0.9);
+      vg.addColorStop(0,"rgba(0,0,0,0)");
+      vg.addColorStop(1,"rgba(0,0,0,0.4)");
+      ctx.fillStyle = vg;
+      ctx.fillRect(0,0,W,H);
+
+      particles.forEach(p => {
+        if (p.type === 'dust') {
+          ctx.fillStyle = `rgba(190,155,90,${p.opacity})`;
+          ctx.fillRect(Math.floor(p.x), Math.floor(p.y + Math.sin(t + p.bob) * 1.5), 2, 2);
+          p.x += p.speed * (0.8 + Math.sin(t*0.5)*0.4);
+          if (p.x > W + 4) { p.x = -4; p.y = H*0.25 + Math.random()*H*0.65; }
+        } else {
+          drawTumbleweed(p);
+          p.x += p.speed;
+          p.rotation += p.rotSpeed;
+          p.y += Math.sin(p.rotation * 0.5) * 0.4;
+          if (p.x > W + p.size * 2) {
+            p.x = -p.size * 2;
+            p.y = H * 0.55 + Math.random() * H * 0.35;
+            p.speed = 1.2 + Math.random() * 2.0;
+            p.opacity = 0.25 + Math.random() * 0.3;
+          }
+        }
+      });
+    };
+
+    const DRAWERS = { snow: drawSnow, dungeon: drawDungeon, tavern: drawTavern, road: drawRoad };
+    const INITS   = { snow: initSnow, dungeon: initDungeon, tavern: initTavern, road: initRoad };
+
+    const init = () => { if (INITS[themeKey]) INITS[themeKey](); };
+
+    const loop = () => {
+      if (DRAWERS[themeKey]) DRAWERS[themeKey]();
+      frameRef.current = requestAnimationFrame(loop);
+    };
+
+    window.addEventListener("resize", resize);
+    resize();
+    if (DRAWERS[themeKey]) loop();
+    else ctx.clearRect(0, 0, W, H);
+
+    return () => {
+      window.removeEventListener("resize", resize);
+      if (frameRef.current) cancelAnimationFrame(frameRef.current);
+    };
+  }, [themeKey]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      style={{
+        position: "fixed", inset: 0,
+        width: "100%", height: "100%",
+        pointerEvents: "none",
+        zIndex: 0,
+      }}
+    />
+  );
+}
+
+// ── HAPTICS ───────────────────────────────────────────────────────────────
+const haptic = (style = 'light') => {
+  try {
+    if (navigator.vibrate) {
+      navigator.vibrate(style === 'heavy' ? 18 : style === 'medium' ? 10 : 5);
+    }
+  } catch(e) {}
+};
+
+// ── APP ───────────────────────────────────────────────────────────────────
+function App() {
+  const [view,         setView]         = useState("encounter"); // encounter | sheet | library
+  const [themeKey,     setThemeKey]     = useState("default");
+  const [race,         setRace]         = useState(() => pick(DATA.race));
+  const [visual,       setVisual]       = useState(() => pick(DATA.visual));
+  const [secondary,    setSecondary]    = useState(() => pick(ENV_CONTENT.default.secondary));
+  const [spinning,     setSpinning]     = useState({});
+  const [extraLines,   setExtraLines]   = useState([]);
+  const [extraSpin,    setExtraSpin]    = useState({});
+  const [sheet,        setSheet]        = useState(null);
+  const [fontSize,     setFontSize]     = useState(null);
+  const [sentenceSize, setSentenceSize] = useState(null);
+  const [diceRoll,     setDiceRoll]     = useState(null);
+  const [library,      setLibrary]      = useState(() => loadLibrary());
+  const [saved,        setSaved]        = useState(false);
+  const [libView,      setLibView]      = useState(null); // viewing a lib NPC
+  const infoColRef  = useRef(null);
+  const sentenceRef = useRef(null);
+
+  const t   = THEMES[themeKey];
+  const env = ENV_CONTENT[themeKey];
+
+  const switchTheme = k => {
+    setThemeKey(k);
+    setSecondary(pick(ENV_CONTENT[k].secondary));
+    setExtraLines([]); setExtraSpin({});
+  };
+
+  const reroll = (key, setter, pool) => {
+    haptic('light');
+    setter(pick(pool||DATA[key]));
+    setSpinning(s=>({...s,[key]:true}));
+    setTimeout(()=>setSpinning(s=>({...s,[key]:false})),250);
+  };
+
+  const rerollExtra = i => {
+    haptic('light');
+    const used = new Set(extraLines.filter((_,idx)=>idx!==i));
+    const pool = env.extra.filter(l=>!used.has(l));
+    if(!pool.length) return;
+    setExtraLines(prev=>prev.map((l,idx)=>idx===i?pick(pool):l));
+    setExtraSpin(s=>({...s,[i]:true}));
+    setTimeout(()=>setExtraSpin(s=>({...s,[i]:false})),250);
+  };
+
+  const addLine = () => {
+    haptic('light');
+    if(extraLines.length>=1) return;
+    const used = new Set(extraLines);
+    const pool = env.extra.filter(l=>!used.has(l));
+    if(!pool.length) return;
+    setExtraLines(prev=>[...prev,pick(pool)]);
+  };
+
+  const removeLine = () => {
+    haptic('light');
+    setExtraLines([]);
+    setExtraSpin({});
+  };
+
+  const rerollAll = () => {
+    haptic('medium');
+    reroll("race", setRace);
+    reroll("visual", setVisual);
+    setSecondary(pick(env.secondary));
+    setExtraLines([]);
+    setExtraSpin({});
+  };
+
+  const generate = () => {
+    const base = RACE_MODS[race]||{str:0,dex:0,con:0,int:0,wis:0,cha:0};
+    const fn = pick(NAMES[race]||["Stranger"]);
+    const ln = pick(LASTNAMES[race]||[""]);
+    setSheet({
+      id: Date.now(),
+      name:`${fn} ${ln}`,
+      str:clamp(base.str+jitter()), dex:clamp(base.dex+jitter()),
+      con:clamp(base.con+jitter()), int:clamp(base.int+jitter()),
+      wis:clamp(base.wis+jitter()), cha:clamp(base.cha+jitter()),
+      description:pick(DESCS),
+      pockets:[pickItem(),pickItem()],
+      gold:Math.floor(Math.random()*50),
+      secret:pick(env.secrets), wants:pick(env.wants),
+      race, visual, secondary, extraLines:[...extraLines],
+      traits:[pick(PHYSICAL_TRAITS),pick(CHARACTER_TRAITS)],
+      themeKey,
+    });
+    haptic('medium');
+    setFontSize(null); setSentenceSize(null); setSaved(false);
+    navigateTo("sheet");
+  };
+
+  const goBack = () => {
+    navigateTo("encounter", () => {
+      setSheet(null); setFontSize(null);
+      setSentenceSize(null); setExtraLines([]); setExtraSpin({});
+      setDiceRoll(null); setSaved(false);
+      reroll("race",setRace); reroll("visual",setVisual);
+      setSecondary(pick(env.secondary));
+    });
+  };
+
+  const saveToLibrary = () => {
+    if(!sheet||saved) return;
+    haptic('medium');
+    const lib = [...library, sheet];
+    setLibrary(lib); saveLibrary(lib); setSaved(true);
+  };
+
+  const [copied, setCopied] = useState(false);
+  const [pageClass, setPageClass] = useState('enter');
+
+  const navigateTo = (nextView, callback) => {
+    setPageClass('exit');
+    setTimeout(() => {
+      if (callback) callback();
+      setView(nextView);
+      setPageClass('enter');
+    }, 200);
+  };
+  const copyNPC = (npc) => {
+    const statLine = STATS.map((s,i) => `${SLABELS[i]}:${fmt(npc[s])}`).join('  ');
+    const text = [
+      `${npc.name.toUpperCase()} [${npc.race}]`,
+      `${(npc.traits||[]).join(' · ')}`,
+      ``,
+      statLine,
+      ``,
+      `POCKETS: ${(npc.pockets||[]).join(', ')} — ${npc.gold}gp`,
+      `WANTS: ${npc.wants}`,
+      `SECRET: ${npc.secret}`,
+      ``,
+      `"You see a ${npc.race} with ${npc.visual} and ${npc.secondary}."`,
+    ].join('\n');
+    navigator.clipboard.writeText(text).then(() => {
+      haptic('medium');
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }).catch(() => {});
+  };
+
+  const deleteFromLibrary = id => {
+    const lib = library.filter(n=>n.id!==id);
+    setLibrary(lib); saveLibrary(lib);
+    if(libView && libView.id===id) setLibView(null);
+  };
+
+  const viewLibNPC = npc => { setLibView(npc); setFontSize(null); setSentenceSize(null); setDiceRoll(null); navigateTo("libsheet"); };
+
+  const rerollField = (field) => {
+    haptic('light');
+    const env = ENV_CONTENT[sheet.themeKey || "default"];
+    let val;
+    if (field === "wants")   val = pick(env.wants);
+    if (field === "secret")  val = pick(env.secrets);
+    if (field === "pockets") val = [pickItem(), pickItem()];
+    if (field === "gold")    val = Math.floor(Math.random() * 50);
+    const updated = {...sheet, [field]: val};
+    setSheet(updated);
+    setFontSize(null);
+  };
+
+  const rollStat = (s,i) => {
+    const d20 = Math.floor(Math.random()*20)+1;
+    const mod = (view==="libsheet"?libView:sheet)[s];
+    const crit = d20 === 20 ? 'crit' : d20 === 1 ? 'fumble' : null;
+    if (crit === 'crit') { haptic('heavy'); setTimeout(()=>haptic('heavy'),120); }
+    else if (crit === 'fumble') { haptic('medium'); setTimeout(()=>haptic('medium'),80); setTimeout(()=>haptic('medium'),160); }
+    else { haptic('heavy'); }
+    setDiceRoll({label:SLABELS[i], d20, mod, total:d20+mod, rolling:false, crit});
+  };
+
+  useEffect(()=>{
+    const target = view==="libsheet"?libView:sheet;
+    if(!target||!sentenceRef.current) return;
+    const el=sentenceRef.current;
+    let lo=8,hi=40,best=8;
+    while(lo<=hi){const mid=(lo+hi)/2;el.style.fontSize=mid+"px";if(el.scrollHeight<=el.clientHeight&&el.scrollWidth<=el.clientWidth){best=mid;lo=mid+0.5;}else{hi=mid-0.5;}}
+    el.style.fontSize="";setSentenceSize(best);
+  },[sheet,libView,view]);
+
+  useEffect(()=>{
+    if(!infoColRef.current) return;
+    const boxes=Array.from(infoColRef.current.querySelectorAll(".info-box-val"));
+    if(!boxes.length) return;
+    let lo=6,hi=28,best=6;
+    while(lo<=hi){const mid=(lo+hi)/2;let fits=true;boxes.forEach(el=>{el.style.fontSize=mid+"px";if(el.scrollHeight>el.parentElement.clientHeight-20)fits=false;});if(fits){best=mid;lo=mid+0.5;}else{hi=mid-0.5;}}
+    boxes.forEach(el=>{el.style.fontSize="";});setFontSize(best);
+  },[sheet,libView,view]);
+
+  const [traitsSize, setTraitsSize] = useState(null);
+  const traitsRef = useRef(null);
+
+  useEffect(()=>{
+    if(!traitsRef.current) return;
+    const container = traitsRef.current;
+    const el = container.querySelector(".sheet-traits-inline");
+    const nameEl = container.querySelector(".sheet-name");
+    if(!el) return;
+
+    // measure the rendered name font size
+    const nameFontSize = nameEl
+      ? parseFloat(window.getComputedStyle(nameEl).fontSize)
+      : 999;
+    // traits must stay below 70% of the name size
+    const maxSize = Math.floor(nameFontSize * 0.70);
+
+    let lo=8, hi=maxSize, best=8;
+    while(lo<=hi){
+      const mid=(lo+hi)/2;
+      el.style.fontSize=mid+"px";
+      if(el.scrollWidth<=container.clientWidth - 4){best=mid;lo=mid+0.5;}
+      else{hi=mid-0.5;}
+    }
+    el.style.fontSize="";
+    setTraitsSize(Math.min(best, maxSize));
+  },[sheet,libView,view]);
+
+  const css = makeCss(t);
+
+  const SheetContent = ({npc, isLib}) => {
+    const sheetT = THEMES[npc.themeKey||"default"];
+    return (
+      <div className="sheet-body">
+        <div className="sheet-main">
+          <div className="stat-col">
+            {STATS.map((s,i)=>(
+              <div className="stat-box" key={s} onClick={()=>rollStat(s,i)} style={{cursor:"pointer"}}>
+                <div className="stat-box-lbl">{SLABELS[i]}</div>
+                <div className={`stat-box-val ${npc[s]>=0?"pos":"neg"}`}>{fmt(npc[s])}</div>
+              </div>
+            ))}
+          </div>
+          <div className="info-col" ref={infoColRef} style={{position:"relative"}}>
+            <div className="sheet-namebar" ref={traitsRef}>
+              <div className="sheet-name-label">CHARACTER NAME</div>
+              <div className="sheet-name">{npc.name}</div>
+              <div className="sheet-race-tag">{npc.race}</div>
+              <div className="sheet-traits-inline" style={traitsSize?{fontSize:traitsSize}:{}}>
+                {(npc.traits||[]).slice(0,2).map((tr,i)=>(
+                  <span key={i} className="trait-tag">[ {tr} ]</span>
+                ))}
+              </div>
+            </div>
+            {diceRoll && (
+              <D20Canvas
+                roll={diceRoll}
+                theme={THEMES[themeKey]}
+                onClose={()=>setDiceRoll(null)}
+                fmt={fmt}
+              />
+            )}
+            <div className="info-box">
+              <div className="info-box-label">
+                POCKETS
+                {!isLib && <span className="field-reroll" onClick={()=>rerollField("pockets")}>↺</span>}
+              </div>
+              <div className="info-box-val" style={fontSize?{fontSize}:{}}>{(npc.pockets||[]).join(', ')} — {npc.gold}gp</div>
+            </div>
+            <div className="info-box">
+              <div className="info-box-label">
+                WANTS
+                {!isLib && <span className="field-reroll" onClick={()=>rerollField("wants")}>↺</span>}
+              </div>
+              <div className="info-box-val" style={fontSize?{fontSize}:{}}>{npc.wants}</div>
+            </div>
+            <div className="info-box">
+              <div className="info-box-label">
+                SECRET
+                {!isLib && <span className="field-reroll" onClick={()=>rerollField("secret")}>↺</span>}
+              </div>
+              <div className="info-box-val" style={fontSize?{fontSize}:{}}>{npc.secret}</div>
+            </div>
+          </div>
+        </div>
+        <div className="sheet-sentence" ref={sentenceRef} style={sentenceSize?{fontSize:sentenceSize}:{}}>
+          You see a {npc.race} with {npc.visual} and {npc.secondary}.
+          {npc.extraLines&&npc.extraLines.length>0&&` ${npc.extraLines.join(" ")}`}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <>
+      <style>{css}</style>
+      <div className="root">
+        <AmbientCanvas themeKey={themeKey} />
+
+        {/* ── ENCOUNTER ── */}
+        {view==="encounter" && (
+          <div className={`page ${pageClass}`}>
+            <div className="hdr">
+              <div className="hdr-title">NPC CONJURER</div>
+              <div className="hdr-right">
+                <button className="btn-icon" onClick={()=>navigateTo("library")} title="Library">☰</button>
+              </div>
+            </div>
+            <div className="enc-body">
+              <div>
+                <div className="env-toggle">
+                  {THEME_KEYS.map(k=>(
+                    <button key={k} className={`env-btn${themeKey===k?" active":""}`} onClick={()=>switchTheme(k)}>
+                      {THEMES[k].label}
+                    </button>
+                  ))}
+                </div>
+                <div className="sentence">
+                  You see a{" "}
+                  <span className={`slot${spinning.race?" spin":""}`} onClick={()=>reroll("race",setRace)}>{race}</span>
+                  {" "}with{" "}
+                  <span className={`slot${spinning.visual?" spin":""}`} onClick={()=>reroll("visual",setVisual)}>{visual}</span>
+                  {" "}and{" "}
+                  <span className={`slot${spinning.secondary?" spin":""}`} onClick={()=>setSecondary(pick(env.secondary))}>{secondary}</span>
+                  .
+                  {extraLines.map((line,i)=>(
+                    <span key={i}>{" "}<span className={`slot${extraSpin[i]?" spin":""}`} onClick={()=>rerollExtra(i)}>{line}</span></span>
+                  ))}
+                  {extraLines.length < 1
+                    ? <>{" "}<button className="btn-plus" onClick={addLine}>+</button></>
+                    : <>{" "}<button className="btn-minus" onClick={removeLine}>−</button></>
+                  }
+                  <span className="cursor"/>
+                </div>
+              </div>
+              <div className="enc-footer">
+                <div className="divider">{"—".repeat(80)}</div>
+                <button className="btn-primary" onClick={generate}>THAT'S MY GUY</button>
+              </div>
+            </div>
+            <div className="bottom-bar spread">
+              <button className="btn-icon" onClick={rerollAll} title="Reroll all">⟳</button>
+              <button className="btn-icon" onClick={()=>navigateTo("library")} title="Library">☰</button>
+            </div>
+          </div>
+        )}
+
+        {/* ── SHEET ── */}
+        {view==="sheet" && sheet && (
+          <div className={`page ${pageClass}`}>
+            <div className="hdr"><div className="hdr-title">NPC CONJURER</div></div>
+            <SheetContent npc={sheet} />
+            <div className="bottom-bar spread">
+              <button className="btn-icon" onClick={goBack} title="New encounter">←</button>
+              <div style={{display:"flex",gap:".5em"}}>
+                <button className="btn-icon" onClick={()=>copyNPC(sheet)} title="Copy to clipboard">{copied?"✓":"⎘"}</button>
+                <button className="btn-icon" onClick={()=>exportNPC(sheet)} title="Export">↓</button>
+                <button className={`btn-icon${saved?" saved":""}`} onClick={saveToLibrary} title="Save to library">{saved?"★":"☆"}</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── LIBRARY ── */}
+        {view==="library" && (
+          <div className={`lib-page ${pageClass}`}>
+            <div className="hdr"><div className="hdr-title">LIBRARY</div></div>
+            <div className="lib-body">
+              {library.length===0 && (
+                <div className="lib-empty">NO NPCS SAVED YET<br/><br/>GENERATE ONE AND HIT ☆ TO SAVE</div>
+              )}
+              {library.map(npc=>(
+                <div key={npc.id} className="lib-card">
+                  <div className="lib-card-info" onClick={()=>viewLibNPC(npc)}>
+                    <div className="lib-card-name">{npc.name}</div>
+                    <div className="lib-card-sub">{npc.race} · {(npc.traits||[]).join(' · ')}</div>
+                  </div>
+                  <div className="lib-card-actions">
+                    <button className="lib-btn" onClick={()=>exportNPC(npc)}>↓</button>
+                    <button className="lib-btn danger" onClick={()=>deleteFromLibrary(npc.id)}>✕</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="bottom-bar">
+              <button className="btn-icon" onClick={()=>navigateTo("encounter")} title="Back">←</button>
+            </div>
+          </div>
+        )}
+
+        {/* ── LIBRARY NPC SHEET ── */}
+        {view==="libsheet" && libView && (
+          <div className={`page ${pageClass}`}>
+            <div className="hdr"><div className="hdr-title">LIBRARY</div></div>
+            <SheetContent npc={libView} isLib />
+            <div className="bottom-bar spread">
+              <button className="btn-icon" onClick={()=>{setDiceRoll(null); navigateTo("library");}} title="Back">←</button>
+              <div style={{display:"flex",gap:".5em"}}>
+                <button className="btn-icon" onClick={()=>copyNPC(libView)} title="Copy to clipboard">{copied?"✓":"⎘"}</button>
+                <button className="btn-icon" onClick={()=>exportNPC(libView)} title="Export">↓</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+      </div>
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
